@@ -2,6 +2,9 @@ import { addDays, type ISODate } from './dates'
 import type { CheckIn, Exercise, Injury, Reason, Region, State } from './types'
 import { REGION_LABEL } from './exercises'
 
+/** Läuft an diesem Tag der befristete Sehnen-Schwerpunkt? */
+export const tendonOn = (s: State, d: ISODate) => !!s.tendon && d >= s.tendon.start && d <= s.tendon.until
+
 export interface Limits {
   /** höchste erlaubte Belastungsstufe je Region: 0 = gesperrt, 3 = frei */
   max: Partial<Record<Region, number>>
@@ -22,6 +25,11 @@ const LEGS: Region[] = ['achilles', 'ankle', 'knee', 'hip']
 export function limitsFor(state: State, date: ISODate, checkin?: CheckIn): Limits {
   const L: Limits = { max: {}, noImpact: false, noHeavy: false, noOverhead: false, noHeavyGrip: false, stop: false, reasons: [], warnings: [] }
   const cap = (r: Region, v: number) => { L.max[r] = Math.min(L.max[r] ?? 3, v) }
+  const focus = tendonOn(state, date), morning = state.tendonChecks.find(c => c.date === date)?.pain
+  if (focus) {
+    cap('achilles', 2); L.noImpact = true
+    L.reasons.push({ kind: 'annahme', text: 'Schwerpunkt Achillessehne: In dieser Zeit plant die App keine Sprünge.', src: ['silbernagel20'] })
+  }
   for (const inj of state.injuries) {
     const label = REGION_LABEL[inj.region] + (inj.side === 'links' || inj.side === 'rechts' ? ' ' + inj.side : '')
     if (inj.status === 'akut') {
@@ -52,7 +60,8 @@ export function limitsFor(state: State, date: ISODate, checkin?: CheckIn): Limit
     }
     const today = checkin?.date === date ? checkin.pain[inj.id] : undefined
     const recent = inj.pain.filter(p => p.date <= date && p.date >= addDays(date, -3)).sort((a, b) => a.date.localeCompare(b.date)).at(-1)?.value
-    const pain = today ?? recent
+    // Der Morgenwert der Sehne kann nur zusätzlich einschränken
+    const pain = inj.region === 'achilles' && morning != null ? Math.max(morning, today ?? recent ?? 0) : today ?? recent
     if (pain != null && inj.status !== 'akut') {
       if (pain >= 6) {
         cap(inj.region, 0)

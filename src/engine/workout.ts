@@ -1,8 +1,8 @@
 import type { ActiveWorkout, Exercise, ExerciseLog, PlannedExercise, SessionLog, SessionPlan, Settings, State } from './types'
 import type { ISODate } from './dates'
 import { exById } from './exercises'
-import { nextCalibrationWeight, prescribe, usesWeight } from './progression'
-import { srcFor } from './session'
+import { bodyStrength, calibrationStep, prescribe, usesWeight } from './progression'
+import { isMain, srcFor } from './session'
 
 /** Alle Schritte des geführten Trainings als reine Funktionen. Zeiten sind Zeitstempel, damit Unterbrechungen nichts verfälschen. */
 const toLog = (it: PlannedExercise): ExerciseLog => ({
@@ -22,7 +22,9 @@ export const totalSets = (a: ActiveWorkout) => a.log.exercises.reduce((n, e) => 
 /** Reserve abfragen: beim Herantasten nach jedem Satz, sonst nach dem letzten */
 export function wantsRir(a: ActiveWorkout, i: number): boolean {
   const l = a.log.exercises[i], ex = exById(l.exId)
-  if (!usesWeight(ex) || ex.timed || ex.pattern === 'power' || ex.pattern === 'jump') return false
+  if (ex.timed || ex.pattern === 'power' || ex.pattern === 'jump') return false
+  // Ohne Gewicht zählt die Reserve bei den großen Kraftübungen
+  if (!usesWeight(ex)) return bodyStrength(ex) && isMain(a.log.kind) && l.sets.every(s => s.done)
   return !!l.calibrate || l.sets.every(s => s.done)
 }
 export const lastDone = (l: ExerciseLog) => { let k = -1; l.sets.forEach((s, i) => { if (s.done) k = i }); return k }
@@ -41,9 +43,9 @@ export function rateSet(a: ActiveWorkout, i: number, rir: number, s: Settings): 
     if (k < 0) return l
     let sets = l.sets.map((x, j) => (j === k ? { ...x, rir } : x)).filter((x, j) => x.done || j < base)
     if (l.calibrate && usesWeight(ex) && sets[k].weight != null) {
-      const w = nextCalibrationWeight(ex, s, sets[k].weight!, rir, l.rirTarget)
-      sets = sets.map((x, j) => (j > k ? { ...x, weight: w } : x))
-      if (sets.every(x => x.done) && rir >= l.rirTarget + 2 && sets.length < 5) sets.push({ reps: l.target, weight: w, done: false })
+      const { weight: w, reps } = calibrationStep(ex, s, sets[k].weight!, sets[k].reps, rir, l.rirTarget, l.target)
+      sets = sets.map((x, j) => (j > k ? { ...x, weight: w, reps } : x))
+      if (sets.every(x => x.done) && rir >= l.rirTarget + 2 && sets.length < 5) sets.push({ reps, weight: w, done: false })
     }
     return { ...l, sets }
   })

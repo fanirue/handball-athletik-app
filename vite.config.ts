@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 const base = '/handball-athletik-app/'
 export default defineConfig(({ command }) => ({
-  base, define: { __VERSION__: JSON.stringify('1.0.1') },
+  base, define: { __VERSION__: JSON.stringify('1.1.0') },
   plugins: [react(), command === 'serve' && { name: 'dev-csp', transformIndexHtml: (h: string) => h.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '') }, VitePWA({
     registerType: 'prompt', injectRegister: false, includeAssets: ['icon.svg', 'apple-touch-icon.png'],
     manifest: {

@@ -45,18 +45,18 @@ function Work({ a, open }: { a: ActiveWorkout; open: (m: 'swap' | 'pain' | 'info
   const l = a.log.exercises[a.index], it = a.plan.items[a.index], ex = exById(l.exId), k = Math.max(0, W.setIndex(l)), s = l.sets[k]
   const st = getState().settings, step = stepFor(ex, st), weighted = usesWeight(ex)
   const [w, setW] = useState(s.weight ?? step), [r, setR] = useState(s.reps)
-  const ramp = k === 0 ? rampSets(ex, w, st.stepBarbell, st.barKg) : []
+  const ramp = k === 0 ? rampSets(ex, w, st) : []
   const finish = (reps = r) => setActive(x => W.completeSet(x, reps, weighted ? w : null, Date.now()))
   return <><div className="mid">
     <div className="row sp"><p className="or b">{PATTERN_LABEL[ex.pattern]}, Übung {a.index + 1} von {a.log.exercises.length}</p></div>
     <h1 style={{ fontSize: 27 }}>{ex.name}</h1>
     <button style={{ width: '100%' }} onClick={() => open('info')} aria-label="Anleitung öffnen"><Figure exId={l.exId} play className="fig" /><span className="q xs" style={{ display: 'block', textAlign: 'center' }}>{viewLabel(l.exId)}, tippen für die Anleitung</span></button>
     <div className="row sp mt12"><div className="sets" aria-label={`Satz ${k + 1} von ${l.sets.length}`}>{l.sets.map((q, j) => <span key={j} className={q.done ? 'ok' : j === k ? 'cur' : ''}>{q.done ? (q.weight != null ? `${fmt(q.weight, 2)}×${q.reps}` : q.reps) : j + 1}</span>)}</div>
-      <span className="q s">Ziel {it.target === it.reps[1] ? it.target : `${it.target}–${it.reps[1]}`}{ex.timed ? ' s' : ''}</span></div>
+      <span className="q s">Ziel {it.target >= it.reps[1] ? it.target : `${it.target}–${it.reps[1]}`}{ex.timed ? ' s' : ''}</span></div>
     {ramp.length > 0 && <p className="note mt12">Vorher zum Aufwärmen: {ramp.map(q => `${fmt(q.weight, 2)} kg × ${q.reps}`).join(', dann ')}</p>}
     {l.calibrate && k === 0 && weighted && <p className="note mt12">Erstes Mal: Beginne mit einem Gewicht, das sich leicht anfühlt. Danach schlägt dir die App das nächste vor.</p>}
     {it.lastWeight != null && <p className="q s mt12 num">Letztes Mal: {kgOf(l.exId, it.lastWeight)}{it.lastReps ? ` × ${it.lastReps}` : ''}</p>}
-    <p className="q s mt8">{W.wantsRir(a, a.index) || (weighted && ex.pattern !== 'power') ? `Höre auf, wenn du noch etwa ${it.rir} saubere Wiederholungen schaffen würdest.` : ex.pattern === 'power' || ex.pattern === 'jump' ? 'Jede Wiederholung so schnell und sauber wie möglich. Höre auf, sobald du langsamer wirst.' : 'Sauber und ohne Schmerzen.'}</p>
+    <p className="q s mt8">{W.wantsRir(a, a.index) || (weighted && ex.pattern !== 'power') ? `Höre auf, wenn du noch etwa ${it.rir} saubere Wiederholungen schaffen würdest.` : ex.pattern === 'power' || ex.pattern === 'jump' ? 'Jede Wiederholung so schnell und sauber wie möglich. Höre auf, sobald du langsamer wirst.' : it.slot === 'tendon' ? 'Langsam und gleichmäßig. Höre auf, wenn der Schmerz über 3 von 10 steigt oder zunimmt.' : 'Sauber und ohne Schmerzen.'}</p>
   </div><div className="foot">
     <div className="row" style={{ gap: 8 }}><Quick n="skip" t="Auslassen" f={() => setActive(x => W.skipExercise(x))} /><Quick n="swap" t="Tauschen" f={() => open('swap')} /><Quick n="pain" t="Schmerz" f={() => open('pain')} /></div>
     {ex.timed ? <Hold target={r} perSide={!!ex.perSide} weight={weighted ? <Stepper label="Gewicht" value={w} step={step} onChange={setW} unit="kg" min={0} /> : null} setTarget={setR} onDone={finish} />

@@ -1,20 +1,21 @@
 import { addDays, diffDays, mondayOf, type ISODate } from './dates'
-import type { CheckIn, Equip, Exercise, Pattern, PlannedExercise, Reason, SessionKind, SessionPlan, State } from './types'
+import type { CheckIn, Equip, Exercise, Pattern, PlannedExercise, Reason, SessionKind, SessionPlan, Settings, State } from './types'
 import { EXERCISES, PATTERN_LABEL, exById } from './exercises'
 import { allowed, historyRegions, limitsFor, type Limits } from './injuries'
-import { historyOf, prescribe, usesWeight } from './progression'
+import { gridDown, historyOf, mastered, prescribe, usesWeight } from './progression'
 import type { DayCap } from './planner'
 import { phaseOf } from './calendar'
+import { tendonPlan } from './tendon'
 
 export const KIND_LABEL: Record<SessionKind, string> = {
   FULL_A: 'Ganzkörper A', FULL_B: 'Ganzkörper B', LOWER: 'Unterkörper', UPPER: 'Oberkörper', SHORT: 'Kurz und frisch',
-  PREV: 'Prävention', REGEN: 'Regeneration',
+  PREV: 'Prävention', REGEN: 'Regeneration', TENDON: 'Achillessehne',
 }
 const FOCUS: Record<SessionKind, string> = {
   FULL_A: 'Absprung, Zweikampf und Wurf', FULL_B: 'Antritt, Ringen und stabile Schulter', LOWER: 'Absprung, Stopp und Antritt',
-  UPPER: 'Wurf, Block und Körperkontakt', SHORT: 'Kraft halten, frisch bleiben', PREV: 'Sprunggelenk, Sehne, Schulter und Hand', REGEN: 'Locker werden und erholen',
+  UPPER: 'Wurf, Block und Körperkontakt', SHORT: 'Kraft halten, frisch bleiben', PREV: 'Sprunggelenk, Sehne, Schulter und Hand', REGEN: 'Locker werden und erholen', TENDON: 'Regelmäßig und dosiert belasten',
 }
-export const isMain = (k: SessionKind) => k !== 'PREV' && k !== 'REGEN'
+export const isMain = (k: SessionKind) => k !== 'PREV' && k !== 'REGEN' && k !== 'TENDON'
 
 interface Slot { id: string; patterns: Pattern[]; sets: number; prio: number; area: 'legs' | 'upper' | 'other'; main?: boolean }
 const s = (id: string, patterns: Pattern[], sets: number, prio: number, area: Slot['area'], main = false): Slot => ({ id, patterns, sets, prio, area, main })
@@ -46,6 +47,7 @@ const TEMPLATES: Record<SessionKind, Slot[]> = {
   REGEN: [
     s('m1', ['mobility'], 1, 1, 'other'), s('m2', ['mobility'], 1, 1, 'other'), s('m3', ['mobility'], 1, 1, 'other'), s('m4', ['mobility'], 1, 2, 'other'), s('m5', ['mobility'], 1, 3, 'other'),
   ],
+  TENDON: [],
 }
 export const BLOCK_WEEKS = 5
 export function blockInfo(state: State, date: ISODate) {
@@ -97,7 +99,7 @@ export function estimateMinutes(kind: SessionKind, items: PlannedExercise[], war
   let sec = kind === 'REGEN' ? 60 : warm * 75
   for (const it of items) {
     const ex = exById(it.exId)
-    sec += it.sets * (setSeconds(ex, it.target) + it.rest) + (kind === 'REGEN' || kind === 'PREV' ? 20 : 75)
+    sec += it.sets * (setSeconds(ex, it.target) + it.rest) + (isMain(kind) ? 75 : 20)
   }
   return Math.max(5, Math.round(sec / 60))
 }
@@ -105,6 +107,7 @@ export function estimateMinutes(kind: SessionKind, items: PlannedExercise[], war
 function pick(state: State, slot: Slot, date: ISODate, have: Set<Equip>, L: Limits, used: Set<string>, kind: SessionKind, o: BuildOpts): Exercise | null {
   const block = blockInfo(state, date).index
   const inj = new Map(state.injuries.filter(i => i.status !== 'abgeheilt').map(i => [i.region, i]))
+  const weights = have.has('dumbbell') || have.has('barbell')
   let best: Exercise | null = null, bestScore = -Infinity
   for (const ex of EXERCISES) {
     const pi = slot.patterns.indexOf(ex.pattern)
@@ -113,9 +116,12 @@ function pick(state: State, slot: Slot, date: ISODate, have: Set<Equip>, L: Limi
     if (ex.impact && (!o.cap.impact || o.checkin?.form === 1 || o.checkin?.soreLegs === 2)) continue
     if ((kind === 'PREV' || kind === 'REGEN') && usesWeight(ex) && ex.pattern !== 'shoulder' && ex.pattern !== 'grip') continue
     if (kind === 'SHORT' && ex.pattern === 'power' && (ex.stress.back ?? 0) >= 2) continue
+    // Ohne Hanteln: erst die leichtere Übung ausreizen, dann die schwerere
+    if (ex.home && (weights || (ex.after && !mastered(state, ex.after)))) continue
     let sc = ex.transfer - pi * 3
     // Fordernde Übungen erst nach dem Wiedereinstieg
     if ((ex.id === 'nordic' || ex.id === 'copenhagen' || ex.id === 'latbound') && returnFactor(state, date).factor < 1) continue
+    if (!weights && EXERCISES.some(n => n.after === ex.id) && mastered(state, ex.id)) sc -= 5
     if (state.settings.preferred[slot.id] === ex.id) sc += 50
     const hist = historyOf(state, ex.id)
     // Bekannte Übungen bleiben im Block gleich; zwei Tage vor dem Spiel gibt es keine neuen
@@ -129,7 +135,7 @@ function pick(state: State, slot: Slot, date: ISODate, have: Set<Equip>, L: Limi
 }
 
 export function warmupFor(kind: SessionKind, date: ISODate, have: Set<Equip>, L: Limits, impact: boolean): string[] {
-  if (kind === 'REGEN') return []
+  if (kind === 'REGEN' || kind === 'TENDON') return []
   if (kind === 'PREV') return ['anklemob', 'tspine'].filter(i => allowed(exById(i), L))
   const odd = diffDays('2026-01-01', date) % 2 === 1
   const order = [
@@ -165,9 +171,12 @@ export function buildSession(state: State, kind: SessionKind, date: ISODate, hav
   if (ci?.soreUpper === 2) why.push({ text: 'Starker Muskelkater im Oberkörper: Umfang dort halbiert.', kind: 'annahme' })
   why.push(...L.reasons)
 
-  const slots = [...TEMPLATES[kind]]
+  if (isMain(kind) && !have.has('dumbbell') && !have.has('barbell')) why.push({ text: 'Training ohne Hanteln: Mit einbeinigen und langsamen Übungen hältst du viel Kraft. Schwere Gewichte ersetzt das nicht ganz.', kind: 'annahme' })
+  const tendon = tendonPlan(state, date, ci)
+  // Im Sehnen-Schwerpunkt ersetzt der Sehnenblock die übliche Wadenübung, damit nichts doppelt belastet wird
+  const slots = TEMPLATES[kind].filter(q => !tendon || q.patterns[0] !== 'calf')
   const hist = historyRegions(state)
-  if (kind === 'SHORT' && (hist.has('achilles') || hist.has('ankle'))) slots.push(s('calf', ['calf'], 2, 2, 'other'))
+  if (kind === 'SHORT' && !tendon && (hist.has('achilles') || hist.has('ankle'))) slots.push(s('calf', ['calf'], 2, 2, 'other'))
   if ((hist.has('wrist') || hist.has('thumb')) && (kind === 'PREV' || kind === 'UPPER' || kind === 'FULL_B')) slots.push(s('grip', ['grip'], 2, 3, 'other'))
   const used = new Set<string>()
   const items: PlannedExercise[] = []
@@ -208,6 +217,10 @@ export function buildSession(state: State, kind: SessionKind, date: ISODate, hav
       rest: kind === 'PREV' || kind === 'REGEN' ? Math.min(ex.rest, 30) : ex.rest, lastWeight: p.lastWeight, lastReps: p.lastReps,
     })
     prio.set(ex.id, slot.prio)
+  }
+  if (tendon) {
+    for (const it of tendon.items) { items.push(it); prio.set(it.exId, 1) }
+    if (tendon.items.length) why.push(...tendon.why); else if (tendon.rest) why.push({ text: tendon.rest, kind: 'annahme' })
   }
   let warm = warmupFor(kind, date, have, L, o.cap.impact && !tired)
   const max = Math.max(8, Math.min(o.maxMinutes, ci?.minutes ?? 999, kind === 'PREV' ? 15 : kind === 'REGEN' ? 20 : kind === 'SHORT' ? state.settings.shortMaxMinutes : 999))
@@ -251,9 +264,9 @@ export function alternatives(state: State, exId: string, date: ISODate, have: Se
     .sort((a, b) => (a.pattern === ex.pattern ? 0 : 1) - (b.pattern === ex.pattern ? 0 : 1) || b.transfer - a.transfer).slice(0, 8)
 }
 /** Aufwärmsätze vor schweren Grundübungen */
-export function rampSets(ex: Exercise, w: number | null, step: number, bar: number): { weight: number; reps: number }[] {
-  if (w == null || ex.load !== 'barbell' || w < bar + 15) return []
-  const r = (x: number) => Math.max(bar, Math.floor(x / step) * step)
+export function rampSets(ex: Exercise, w: number | null, s: Settings): { weight: number; reps: number }[] {
+  if (w == null || ex.load !== 'barbell' || w < s.barKg + 15) return []
+  const r = (x: number) => gridDown(ex, s, x)
   const out = [{ weight: r(w * 0.5), reps: 6 }, { weight: r(w * 0.75), reps: 3 }]
   return out[0].weight === out[1].weight ? [out[1]] : out
 }

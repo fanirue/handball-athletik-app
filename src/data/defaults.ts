@@ -15,6 +15,6 @@ export function defaultState(today = todayISO()): State {
       stepBarbell: 2.5, stepDumbbell: 2, stepCable: 2.5, barKg: 20, sound: true, soundOverMute: false, created: today, shortMaxMinutes: 35, excluded: [], preferred: {}, trainTime: '17:00', alarmMin: 60,
     },
     locations: [{ id: 'gym', name: 'Kraftraum', equip: GYM_EQUIP }, { id: 'home', name: 'Zuhause', equip: [] }, { id: 'vacation', name: 'Urlaub', equip: [] }],
-    events: [], freeWeeks: [], skipped: [], injuries: [], checkins: [], weights: [], loads: [], sessions: [], active: null, lastPlan: {},
+    events: [], freeWeeks: [], skipped: [], injuries: [], checkins: [], weights: [], loads: [], sessions: [], active: null, lastPlan: {}, places: {}, tendon: null, tendonChecks: [],
   }
 }

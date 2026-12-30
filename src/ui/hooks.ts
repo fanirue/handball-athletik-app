@@ -18,7 +18,7 @@ export const useAll = (): State => useStore(s => s)
 /** Der Plan hängt nur von Planungsdaten ab, nicht vom laufenden Training. */
 export function usePlan(days = 14): { days: PlanDay[]; state: State; today: ISODate } {
   const s = useAll(), today = useToday()
-  const list = useMemo(() => planRange(s, today, days), [s.profile, s.settings, s.locations, s.events, s.freeWeeks, s.skipped, s.injuries, s.checkins, s.loads, s.sessions, s.lastPlan, s.weights, today, days])
+  const list = useMemo(() => planRange(s, today, days), [s.profile, s.settings, s.locations, s.events, s.freeWeeks, s.skipped, s.injuries, s.checkins, s.loads, s.sessions, s.lastPlan, s.weights, s.places, s.tendon, s.tendonChecks, today, days])
   return { days: list, state: s, today }
 }
 export function useNow(ms = 500, on = true): number {

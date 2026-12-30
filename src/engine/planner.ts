@@ -32,9 +32,10 @@ export function dayCaps(state: State, from: ISODate, n: number): DayCap[] {
     const vac = occ.some(o => o.occ === d && o.type === 'vacation')
     const una = occ.some(o => o.occ === d && o.type === 'unavailable')
     const loc = strengthDay && !vac ? state.profile.locationByDay[wd] ?? state.locations[0]?.id ?? null : 'home'
+    const own = state.places[d], place = own && state.locations.some(l => l.id === own) ? own : loc
     const c: DayCap = {
       date: d, kinds: strengthDay ? ['FULL_A', 'FULL_B', 'LOWER', 'UPPER', 'SHORT', 'PREV'] : ['PREV'], legs: 1, impact: true,
-      maxMin: state.profile.maxMinutes, locationId: vac && state.locations.some(l => l.id === 'vacation') ? 'vacation' : loc, reasons: [],
+      maxMin: state.profile.maxMinutes, locationId: vac && state.locations.some(l => l.id === 'vacation') ? 'vacation' : place, reasons: [],
       game: !!isGame(d), assumedGame: !!isGame(d)?.assumed, handball: hb(d), blocked: false,
     }
     const only = (ks: SessionKind[]) => { c.kinds = c.kinds.filter(k => ks.includes(k)) }
@@ -72,9 +73,9 @@ type Q = 'legs' | 'post' | 'push' | 'pull' | 'power' | 'core' | 'prev'
 const QS: Q[] = ['legs', 'post', 'push', 'pull', 'power', 'core', 'prev']
 const STIM: Record<SessionKind, number[]> = {
   FULL_A: [3, 2, 3, 3, 3, 2, 2], FULL_B: [2, 3, 3, 3, 3, 2, 3], LOWER: [5, 4, 0, 0, 3, 2, 2], UPPER: [0, 0, 6, 6, 0, 2, 3], SHORT: [1.5, 0.5, 3, 3, 2, 1.5, 2],
-  PREV: [0, 0, 0, 0, 0, 1, 4], REGEN: [0, 0, 0, 0, 0, 0, 0.5],
+  PREV: [0, 0, 0, 0, 0, 1, 4], REGEN: [0, 0, 0, 0, 0, 0, 0.5], TENDON: [0, 0, 0, 0, 0, 0, 0],
 }
-const FATIGUE: Record<SessionKind, number> = { FULL_A: 10, FULL_B: 10, LOWER: 9.5, UPPER: 6, SHORT: 4.5, PREV: 0.8, REGEN: 0 }
+const FATIGUE: Record<SessionKind, number> = { FULL_A: 10, FULL_B: 10, LOWER: 9.5, UPPER: 6, SHORT: 4.5, PREV: 0.8, REGEN: 0, TENDON: 0 }
 const WEIGHT = [11, 9, 10, 9, 8, 4, 7]
 const TARGET = [5, 4, 6, 6, 5, 4, 9]
 /** fester Aufwand je Einheit: Weg, Aufwärmen, Zeit */
@@ -98,7 +99,7 @@ export function planRange(state: State, today: ISODate, days = 14): PlanDay[] {
   const start = today
   const caps = dayCaps(state, start, days)
   const occ = occurrences(state.events, start, addDays(start, days - 1))
-  const doneOn = (d: ISODate) => state.sessions.filter(s => s.endedAt && s.date === d)
+  const doneOn = (d: ISODate) => state.sessions.filter(s => s.endedAt && s.date === d && s.kind !== 'TENDON')
   const result: PlanDay[] = []
   const ratio = loadRatio(state, today).ratio
   const recentLow = state.checkins.filter(c => c.date > addDays(today, -7) && c.date <= today && c.form === 1).length

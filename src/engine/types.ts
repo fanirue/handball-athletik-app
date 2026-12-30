@@ -22,7 +22,7 @@ export interface CalEvent {
 }
 export interface Occurrence extends CalEvent { occ: ISODate; key: string }
 
-export type SessionKind = 'FULL_A' | 'FULL_B' | 'LOWER' | 'UPPER' | 'SHORT' | 'PREV' | 'REGEN'
+export type SessionKind = 'FULL_A' | 'FULL_B' | 'LOWER' | 'UPPER' | 'SHORT' | 'PREV' | 'REGEN' | 'TENDON'
 export type Equip =
   | 'rack' | 'barbell' | 'bench' | 'dumbbell' | 'cable' | 'latpull' | 'rowmachine' | 'legcurl' | 'deadlift'
   | 'pullupbar' | 'box' | 'medball' | 'band' | 'legpress' | 'kettlebell' | 'balancepad' | 'trapbar'
@@ -40,6 +40,10 @@ export interface Exercise {
   startBW?: number; perSide?: boolean; timed?: boolean; impact?: boolean; overhead?: boolean; heavyGrip?: boolean
   stress: Stress; reps: [number, number]; rest: number; transfer: number
   steps: string[]; mistakes: string[]; benefit: string; anim: string; warm?: boolean
+  /** Ersatz für Orte ohne Hanteln */
+  home?: boolean
+  /** Erst sinnvoll, wenn diese leichtere Übung am oberen Ziel geschafft ist */
+  after?: string
 }
 
 export interface PlannedSet { reps: number; weight: number | null }
@@ -68,6 +72,10 @@ export interface CheckIn {
   date: ISODate; form: 1 | 2 | 3; soreLegs: 0 | 1 | 2; soreUpper: 0 | 1 | 2; minutes?: number
   pain: Record<string, number>
 }
+/** Befristeter Schwerpunkt für die Achillessehne */
+export interface TendonFocus { start: ISODate; until: ISODate }
+/** Reaktion der Sehne am Morgen: Schmerz bei den ersten Schritten und Vergleich zum Vortag */
+export interface TendonCheck { date: ISODate; pain: number; trend: 'besser' | 'gleich' | 'schlechter' }
 export interface WeightEntry { date: ISODate; kg: number }
 export interface LoadEntry { date: ISODate; type: 'game' | 'handball'; minutes: number; rpe: number }
 
@@ -94,6 +102,9 @@ export interface State {
   weights: WeightEntry[]; loads: LoadEntry[]; sessions: SessionLog[]; active: ActiveWorkout | null
   /** Zuletzt gezeigter Plan, damit Neuplanungen nur so viel wie nötig ändern. */
   lastPlan: Record<ISODate, SessionKind>
+  /** Abweichender Trainingsort für einzelne Tage */
+  places: Record<ISODate, string>
+  tendon: TendonFocus | null; tendonChecks: TendonCheck[]
 }
 export interface ActiveWorkout {
   log: SessionLog; plan: SessionPlan; index: number; phase: 'warmup' | 'work' | 'summary'

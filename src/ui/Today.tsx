@@ -14,6 +14,7 @@ import { Chip, Confirm, Field, Icon, NumIn, Pain, Reasons, ReasonLegend, Seg, Sh
 import { askPersist, unlockAudio } from './device'
 import { finish } from '../engine/workout'
 import { exportBackup } from './Data'
+import { PlacePick, TendonCard } from './Tendon'
 
 export function Today({ go }: { go: (t: 'cal' | 'prof' | 'prog') => void }) {
   const { days, state: s, today } = usePlan()
@@ -27,9 +28,9 @@ export function Today({ go }: { go: (t: 'cal' | 'prof' | 'prog') => void }) {
   const occ = occurrences(s.events, today, today)
   const next = gamesBetween(s, today, addDays(today, 21)).find(g => !g.assumed || g.date > today)
   const nextEv = next && occurrences(s.events, next.date, next.date).find(o => o.type === 'game')
-  const doneToday = s.sessions.filter(x => x.date === today && x.endedAt)
+  const doneToday = s.sessions.filter(x => x.date === today && x.endedAt && x.kind !== 'TENDON')
   const y = addDays(today, -1)
-  const missed = s.lastPlan[y] && isMain(s.lastPlan[y]) && !s.sessions.some(x => x.date === y) && !s.skipped.includes(y)
+  const missed = s.lastPlan[y] && isMain(s.lastPlan[y]) && !s.sessions.some(x => x.date === y && x.kind !== 'TENDON') && !s.skipped.includes(y)
   // Nach Spiel oder Training nach der tatsächlichen Belastung fragen
   const ask = [y, today].flatMap(q => occurrences(s.events, q, q).filter(o => (o.type === 'game' || o.type === 'handball') && !s.loads.some(l => l.date === q && l.type === o.type) && (q < today || (!!o.time && new Date(now).getHours() * 60 + new Date(now).getMinutes() > +o.time.slice(0, 2) * 60 + +o.time.slice(3) + (o.duration ?? 90)))))
   const lastKg = s.weights.at(-1)
@@ -49,6 +50,7 @@ export function Today({ go }: { go: (t: 'cal' | 'prof' | 'prog') => void }) {
     : plan && plan.items.length ? <section className="hero mt8">
       <p className={'b ' + (isMain(plan.kind) ? 'or' : 'teal')}>{plan.focus}</p><h1>{plan.title}</h1>
       <div className="row mt12" style={{ gap: 18 }}><span><span className="big" style={{ fontSize: 44 }}>{plan.minutes}</span> <span className="q b">Min</span></span><span className="q s">{plan.items.length} Übungen{plan.deload ? ', Entlastungswoche' : ''}</span></div>
+      <PlacePick s={s} d={d} />
       <button className={'btn mt16 ' + (isMain(plan.kind) ? 'p' : 't')} onClick={start}>Training starten</button>
       <div className="row sp mt8"><button className="link" onClick={() => setSheet('why')}><Icon n="info" size={20} />Warum?</button><button className="link" onClick={() => setSheet('change')}>Ändern</button></div></section>
     : <section className="hero mt8"><h1>{d.cap.assumedGame ? 'Vermutlich Spieltag' : occ.find(o => o.type === 'handball') ? 'Handballtraining' : 'Frei'}</h1><p className="q mt8">{d.cap.assumedGame ? 'Du hast für diese Woche kein Spiel eingetragen. Trage es ein oder markiere die Woche im Kalender als spielfrei.' : s.skipped.includes(today) ? 'Du hast die heutige Einheit gestrichen.' : d.cap.reasons[0]?.text ?? 'Heute bringt Erholung mehr als eine weitere Einheit.'}</p>
@@ -61,6 +63,7 @@ export function Today({ go }: { go: (t: 'cal' | 'prof' | 'prog') => void }) {
     {!doneToday.length && !s.active && <button className="card row sp mt12" style={{ width: '100%' }} onClick={() => setSheet('check')}>
       <span><span className="b" style={{ display: 'block' }}>{ci ? ['', 'Heute müde', 'Heute normal', 'Heute frisch'][ci.form] : 'Wie fühlst du dich?'}</span><span className="q s">{ci ? 'Das Training ist darauf abgestimmt. Tippen zum Ändern.' : 'Kurz angeben, dann passt sich das Training an.'}</span></span><Icon n="right" size={20} /></button>}
 
+    <TendonCard s={s} d={d} today={today} included={!!plan?.items.some(i => i.slot === 'tendon') && !doneToday.length} />
     {ask.map(o => <LoadCard key={o.key} date={o.occ} type={o.type as 'game' | 'handball'} title={o.title || EVENT_LABEL[o.type]} yesterday={o.occ === y} min={o.type === 'game' ? s.profile.gameMinutes : o.duration ?? 90} />)}
 
     <section className="sec"><div className="row sp"><h2>Nächste Tage</h2><button className="link" onClick={() => go('cal')}>Kalender</button></div>
@@ -81,7 +84,7 @@ export function Today({ go }: { go: (t: 'cal' | 'prof' | 'prog') => void }) {
     {discard && <Confirm danger title="Training verwerfen?" text="Alle Sätze dieses Trainings werden gelöscht." yes="Verwerfen" onYes={() => set({ active: null })} onClose={() => setDiscard(false)} />}
   </div>
 }
-const short: Record<SessionKind, string> = { FULL_A: 'Kraft', FULL_B: 'Kraft', LOWER: 'Beine', UPPER: 'Oben', SHORT: 'Kurz', PREV: 'Präv.', REGEN: 'Erhol.' }
+const short: Record<SessionKind, string> = { FULL_A: 'Kraft', FULL_B: 'Kraft', LOWER: 'Beine', UPPER: 'Oben', SHORT: 'Kurz', PREV: 'Präv.', REGEN: 'Erhol.', TENDON: 'Sehne' }
 function WeekDay({ d, now, go }: { d: PlanDay; now: boolean; go: () => void }) {
   const t = d.cap.game ? 'Spiel' : d.cap.handball ? 'Handb.' : d.done ? 'Fertig' : d.kind ? short[d.kind] : 'Frei'
   const c = d.cap.game ? 'gold' : d.cap.handball ? 'blue' : d.kind ? (isMain(d.kind) ? 'or' : 'teal') : ''

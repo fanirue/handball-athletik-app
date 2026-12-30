@@ -1,4 +1,4 @@
-import type { ActiveWorkout, CalEvent, CheckIn, Injury, LoadEntry, SessionLog, State, WeightEntry } from '../engine/types'
+import type { ActiveWorkout, CalEvent, CheckIn, Injury, LoadEntry, SessionLog, State, TendonCheck, WeightEntry } from '../engine/types'
 import { isISODate } from '../engine/dates'
 import { exById, hasExercise } from '../engine/exercises'
 import { KIND_LABEL } from '../engine/session'
@@ -56,6 +56,9 @@ export function normalize(raw: unknown): State {
   const byDate = <T extends { date: string }>(a: T[]) => [...new Map(a.map(e => [e.date, e])).values()].sort((p, q) => p.date.localeCompare(q.date))
   const lastPlan: State['lastPlan'] = {}
   if (isObj(x.lastPlan)) for (const [k, v] of Object.entries(x.lastPlan)) if (isISODate(k) && str(v) && v in KIND_LABEL) lastPlan[k] = v as never
+  const places: State['places'] = {}
+  if (isObj(x.places)) for (const [k, v] of Object.entries(x.places)) if (isISODate(k) && str(v)) places[k] = v
+  const t = x.tendon
   return {
     version: VERSION, onboarded: x.onboarded === true, profile, settings,
     locations: locations.length ? [...locations, ...d.locations.filter(l => !locations.some(q => q.id === l.id))] : d.locations,
@@ -64,7 +67,9 @@ export function normalize(raw: unknown): State {
     checkins: byDate(list<CheckIn>(x.checkins, o => isISODate(o.date) && num(o.form, 1, 3) && num(o.soreLegs, 0, 2) && num(o.soreUpper, 0, 2) && isObj(o.pain) && opt(o.minutes, v => num(v, 1, 600)))),
     weights: byDate(list<WeightEntry>(x.weights, o => isISODate(o.date) && num(o.kg, 25, 250))),
     loads: list<LoadEntry>(x.loads, o => isISODate(o.date) && (o.type === 'game' || o.type === 'handball') && num(o.minutes, 0, 600) && num(o.rpe, 0, 10)),
-    sessions: list<SessionLog>(x.sessions, cleanSession).sort((a, b) => a.startedAt - b.startedAt), active: activeOk ? act! : null, lastPlan,
+    sessions: list<SessionLog>(x.sessions, cleanSession).sort((a, b) => a.startedAt - b.startedAt), active: activeOk ? act! : null, lastPlan, places,
+    tendon: isObj(t) && isISODate(t.start) && isISODate(t.until) && t.until >= t.start ? { start: t.start, until: t.until } : null,
+    tendonChecks: byDate(list<TendonCheck>(x.tendonChecks, o => isISODate(o.date) && num(o.pain, 0, 10) && ['besser', 'gleich', 'schlechter'].includes(o.trend as string))),
   }
 }
 

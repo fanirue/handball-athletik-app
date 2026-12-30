@@ -116,6 +116,17 @@ export const ANIMS: Record<string, Anim> = {
   legswing: { props: [{ p: 'wall', x: 150 }], keys: [k(98, 75, 4, [68, 120, 98, G], [36, 6, 36, 6], { fa: [50, 0], ms: 650, hold: 0 }), k(98, 75, -4, [134, 116, 98, G], [37, 2, 37, 2], { fa: [-30, 0], ms: 650, hold: 0 })] },
 }
 
+const only = (a: string, ...p: PropT['p'][]): Anim => ({ ...ANIMS[a], props: ANIMS[a].props.filter(q => p.includes(q.p)) })
+// Varianten ohne Geräte
+ANIMS.lungebw = only('lunge')
+ANIMS.bulgarianbw = only('bulgarian', 'bench')
+ANIMS.calf1bw = only('calf1', 'wall')
+ANIMS.packrow = { ...ANIMS.dbrow, props: [ANIMS.dbrow.props[0], { p: 'kb' }] }
+ANIMS.slthrust = { props: [{ p: 'bench', x: 34, y: 108, w: 34 }], keys: [k(88, 126, -62, [126, G, 122, 98], [-14, 10], { fa: [0, -60] }), k(92, 100, -92, [126, G, 134, 62], [-10, 12], { fa: [0, -60], ms: 900, hold: 700 })] }
+ANIMS.feetpushup = { props: [{ p: 'box', x: 22, y: 110, w: 30 }], keys: [k(94, 102, 82, [36, 104], [4, 37], { fa: 70 }), k(97, 113, 94, [36, 104], [2, 19], { fa: 70, ms: 1100, hold: 200, el: [-14, 1] })] }
+ANIMS.pike = { props: [], keys: [k(84, 76, 130, [62, 130], [8, 34], { fa: 50 }), k(88, 80, 138, [62, 130], [7, 26], { fa: 50, ms: 1200, hold: 200 })] }
+ANIMS.chairsquat = { props: [{ p: 'bench', x: 40, y: 112, w: 40 }], keys: [k(97, 75, 3, [97, G, 122, 126], [30, 14], { fa: [0, -30] }), k(73, 104, 36, [97, G, 131, 112], [36, 2], { fa: [0, -30], ms: 1500, hold: 300 })] }
+
 function ik(a: V, b: V, l1: number, l2: number, sign: number): { j: V; e: V } {
   let dx = b[0] - a[0], dy = b[1] - a[1]
   let d = Math.hypot(dx, dy) || 0.001

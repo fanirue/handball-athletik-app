@@ -92,6 +92,24 @@ const T = {
     ok(n >= 8, 'zu wenige Einheiten ' + n); for (const t of ['Fortschritt', 'Kalender', 'Training', 'Profil', 'Heute']) { await tab(p, t); const o = await noOverflow(p); ok(!o.length, t + ' läuft über: ' + o) }
     await tab(p, 'Fortschritt'); await p.waitForTimeout(200); await p.screenshot({ path: 'shots/fortschritt-voll.png', fullPage: false }); await p.locator('.screen').evaluate(e => e.scrollTo(0, 620)); await p.screenshot({ path: 'shots/fortschritt-2.png' })
   },
+  async 'Zu Hause statt Kraftraum, 10-kg-Schritte, alte Daten nach Update'(p) {
+    await onboard(p); await p.waitForTimeout(150)
+    // Speicherstand der Vorversion: ohne die neuen Felder
+    await p.evaluate(() => new Promise(res => { const o = indexedDB.open('handball-athletik'); o.onsuccess = () => { const t = o.result.transaction('kv', 'readwrite'), k = t.objectStore('kv'), g = k.get('core'); g.onsuccess = () => { const c = g.result; delete c.places; delete c.tendon; delete c.tendonChecks; c.settings.stepBarbell = 5; k.put(c, 'core') }; t.oncomplete = () => { o.result.close(); res() } } }))
+    await p.reload(); await p.getByRole('navigation').waitFor(); await p.waitForTimeout(150); let s = await read(p); ok(s.events.length === 2 && s.weights.length === 1 && s.settings.stepBarbell === 5, 'Daten verloren')
+    await tab(p, 'Profil'); await btn(p, /^Einstellungen/).click(); await btn(p, '10 kg').click(); ok(!(await noOverflow(p)).length, 'Einstellungen laufen über'); await p.waitForTimeout(400); await p.screenshot({ path: 'shots/schritt.png' }); await btn(p, 'Schließen').click(); await tab(p, 'Heute')
+    const txt = () => p.locator('.screen').innerText(); ok(/kg/.test((await txt()).split('Übungen').at(-1)), 'keine Gewichte im Kraftraum')
+    await btn(p, 'Zuhause').click(); await p.waitForTimeout(100); ok(!/Hantel|kg/.test((await txt()).split('Übungen').at(-1).split('Körpergewicht')[0]) && /Liegestütz/.test(await txt()), 'zu Hause mit Geräten'); await p.screenshot({ path: 'shots/zuhause.png', fullPage: false })
+    await tab(p, 'Kalender'); await p.getByText(/Min, zu Hause/).first().waitFor(); await tab(p, 'Heute'); await btn(p, 'Training starten').click(); await doWorkout(p, '3'); await btn(p, 'Speichern').click(); await p.waitForTimeout(150); s = await read(p); ok(s.sessions[0].locationId === 'home' && s.sessions[0].exercises.some(e => e.sets.at(-1).rir === 3), 'nicht als Einheit zu Hause gespeichert')
+  },
+  async 'Sehnen-Schwerpunkt: einrichten, Morgen-Check, Block, Ende'(p) {
+    await onboard(p, { injuries: [['Achillessehne', 'Im Aufbau']] }); await btn(p, /Schwerpunkt Achillessehne/).click(); ok((await p.getByLabel('Erster Tag').inputValue()) === '2027-01-04', 'Start'); await p.waitForTimeout(400); await p.screenshot({ path: 'shots/sehne-start.png' }); await btn(p, 'Für zwei Wochen einplanen').click()
+    await p.getByText('Tag 1 von 14').waitFor(); await btn(p, /Wie war die Sehne/).click(); await btn(p, 'Schmerz bei den ersten Schritten: 1 von 10').click(); await btn(p, 'Gleich').click(); await p.waitForTimeout(400); await p.screenshot({ path: 'shots/sehne-check.png' }); await btn(p, 'Übernehmen').click()
+    await p.waitForTimeout(300); await p.locator('[aria-label=Achillessehne]').scrollIntoViewIfNeeded(); await p.screenshot({ path: 'shots/sehne-karte.png' }); await btn(p, 'Ablauf und Regeln').click(); await sheet(p).getByText(/entscheidet nicht diese App/).waitFor(); await p.waitForTimeout(400); await p.screenshot({ path: 'shots/sehne-info.png' }); await btn(p, 'Schließen').click()
+    await btn(p, 'Nur den Sehnenteil machen').click(); await doWorkout(p); await btn(p, 'Speichern').click(); await p.getByText('Für heute erledigt').waitFor(); await btn(p, 'Training starten').waitFor()
+    await p.clock.setSystemTime(new Date('2027-01-06T08:00:00+01:00')); await p.reload(); await btn(p, /Wie war die Sehne/).click(); await btn(p, 'Schmerz bei den ersten Schritten: 7 von 10').click(); await btn(p, 'Schlechter').click(); await btn(p, 'Übernehmen').click(); await p.getByText(/Heute nicht belasten/).waitFor(); ok(!(await btn(p, /Sehnenblock starten/).count()), 'Block trotz Schmerz')
+    await p.clock.setSystemTime(new Date('2027-01-18T08:00:00+01:00')); await p.reload(); await p.getByText(/Sehnen-Schwerpunkt sind vorbei/).waitFor(); await btn(p, 'Verstanden').click(); ok(!(await noOverflow(p)).length, 'Überlauf')
+  },
   async 'iPhone meldet zu kleine Höhe'(p) {
     // 402 × 874 Punkte, iOS meldet nur 812; der Rest zählt als sichtbar
     await p.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); Object.defineProperty(screen, 'height', { value: 874 }); Object.defineProperty(screen, 'width', { value: 402 }) })

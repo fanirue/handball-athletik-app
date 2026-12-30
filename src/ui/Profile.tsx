@@ -4,7 +4,8 @@ import { MEDICAL_LABEL, STATUS_LABEL } from '../engine/injuries'
 import { SOURCES } from '../engine/sources'
 import type { Equip, Injury, InjuryStatus, MedicalRule, Profile as P, Region, Settings, Side, State } from '../engine/types'
 import { fmtNum, todayISO, WD } from '../engine/dates'
-import { set, uid } from '../store/store'
+import { getState, set, uid } from '../store/store'
+import { TendonSetup } from './Tendon'
 import { beep, isStandalone, unlockAudio } from './device'
 import { DataSheet } from './Data'
 import { useAll } from './hooks'
@@ -66,7 +67,7 @@ export function Injuries({ s }: { s: State }) {
     {e && <InjuryForm inj={e} isNew={!s.injuries.some(i => i.id === e.id)} onClose={() => setE(null)} />}</>
 }
 function InjuryForm({ inj, isNew, onClose }: { inj: Injury; isNew: boolean; onClose: () => void }) {
-  const [i, setI] = useState(inj), [pain, setPain] = useState<number | undefined>(), [del, setDel] = useState(false), up = (p: Partial<Injury>) => setI(x => ({ ...x, ...p }))
+  const [i, setI] = useState(inj), [pain, setPain] = useState<number | undefined>(), [del, setDel] = useState(false), [focus, setFocus] = useState(false), up = (p: Partial<Injury>) => setI(x => ({ ...x, ...p }))
   const save = () => {
     const side = i.side === 'links' || i.side === 'rechts' ? ' ' + i.side : i.side === 'beide' ? ' beidseitig' : ''
     const auto = (r: Region, sd: string) => REGION_LABEL[r] + sd, t = i.title.trim(), oldAuto = auto(inj.region, inj.side === 'links' || inj.side === 'rechts' ? ' ' + inj.side : inj.side === 'beide' ? ' beidseitig' : '')
@@ -82,6 +83,7 @@ function InjuryForm({ inj, isNew, onClose }: { inj: Injury; isNew: boolean; onCl
     <Pain label="Schmerz heute" value={pain} onChange={setPain} />
     <details className="mt16"><summary>Vorgaben von Arzt oder Physio</summary><div className="list">{(Object.keys(MEDICAL_LABEL) as MedicalRule[]).map(m => <Toggle key={m} on={i.medical.includes(m)} label={MEDICAL_LABEL[m]} onChange={v => up({ medical: v ? [...i.medical, m] : i.medical.filter(q => q !== m) })} />)}</div></details>
     <details open={!!(i.since || i.notes)}><summary>Weitere Angaben</summary><Field label="Bezeichnung"><input className="in" value={i.title} placeholder={REGION_LABEL[i.region]} maxLength={60} onChange={e => up({ title: e.target.value })} /></Field><Field label="Seit wann"><input className="in" value={i.since ?? ''} placeholder="Zum Beispiel: seit Herbst" maxLength={60} onChange={e => up({ since: e.target.value || undefined })} /></Field><Field label="Notizen"><textarea className="in" value={i.notes ?? ''} onChange={e => up({ notes: e.target.value || undefined })} /></Field></details>
+    {!isNew && inj.region === 'achilles' && inj.status !== 'abgeheilt' && <button className="btn mt16" onClick={() => setFocus(true)}>Zwei Wochen Schwerpunkt</button>}{focus && <TendonSetup s={getState()} today={todayISO()} onClose={() => setFocus(false)} />}
     {i.pain.length > 0 && <><h3 className="mt16">Schmerzverlauf</h3><ul className="q num">{[...i.pain].reverse().slice(0, 14).map(p => <li key={p.date}>{fmtNum(p.date)}: {p.value} von 10{p.note ? `, ${p.note}` : ''}</li>)}</ul></>}
     {!isNew && <button className="btn d mt24" onClick={() => setDel(true)}>Eintrag löschen</button>}
     {del && <Confirm danger title="Eintrag löschen?" text="Schmerzverlauf und alle Einschränkungen dazu entfallen. Wenn es nur verheilt ist, setze den Status besser auf Abgeheilt. Dann bleibt die Vorbeugung im Plan." yes="Löschen" onYes={() => { set(s => ({ injuries: s.injuries.filter(q => q.id !== i.id) })); onClose() }} onClose={() => setDel(false)} />}
@@ -105,7 +107,8 @@ function SettingsSheet({ s, onClose }: { s: State; onClose: () => void }) {
   const t = s.settings
   return <Sheet title="Einstellungen" onClose={onClose}>
     <div className="list"><Toggle on={t.sound} label="Ton am Ende der Pause" sub="Nur solange die App geöffnet ist. Der Bildschirm bleibt im Training an." onChange={sound => { upS({ sound }); if (sound) { unlockAudio(t.soundOverMute); setTimeout(() => beep(), 150) } }} /><Toggle on={t.soundOverMute} label="Auch bei Stummschaltung" onChange={v => { upS({ soundOverMute: v }); unlockAudio(v); setTimeout(() => beep(), 150) }} /></div>
-    <h3 className="mt24">Kleinster Gewichtsschritt</h3>{([['stepBarbell', 'Langhantel (beide Seiten zusammen)', [1, 2, 2.5, 5]], ['stepDumbbell', 'Kurzhantel', [1, 2, 2.5]], ['stepCable', 'Kabel und Maschinen', [1.25, 2.5, 5]]] as const).map(([k, l, o]) => <div key={k}><p className="lab mt12">{l}</p><Seg label={l} value={t[k]} onChange={v => upS({ [k]: v })} options={o.map(v => [v as number, fmt(v, 2) + ' kg'] as [number, string])} /></div>)}
+    <h3 className="mt24">Kleinster Gewichtsschritt</h3>{([['stepBarbell', 'Langhantel (beide Seiten zusammen)', [1, 2, 2.5, 5, 10]], ['stepDumbbell', 'Kurzhantel', [1, 2, 2.5]], ['stepCable', 'Kabel und Maschinen', [1.25, 2.5, 5]]] as const).map(([k, l, o]) => <div key={k}><p className="lab mt12">{l}</p><Seg label={l} value={t[k]} onChange={v => upS({ [k]: v })} options={o.map(v => [v as number, fmt(v, 2) + ' kg'] as [number, string])} /></div>)}
+    <p className="q s mt12">Langhantel: kleinste Scheibe mal zwei. Mit 5-kg-Scheiben also 10 kg. Bei großen Schritten steigert die App zuerst die Wiederholungen.</p>
     <Field label="Gewicht der Stange in kg"><NumIn value={t.barKg} onChange={v => v && upS({ barKg: v })} min={5} max={30} /></Field>
     {t.excluded.length > 0 && <><h3 className="mt24">Abgewählte Übungen</h3><div className="list mt8">{t.excluded.map(id => <button key={id} className="li" onClick={() => upS({ excluded: t.excluded.filter(x => x !== id) })}><span className="grow">{exById(id).name}</span><span className="or b s">Wieder nutzen</span></button>)}</div></>}</Sheet>
 }

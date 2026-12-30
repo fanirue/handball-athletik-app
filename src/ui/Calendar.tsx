@@ -11,6 +11,7 @@ import { ChangeSheet, LoadSheet } from './Today'
 import { Chip, Field, Icon, NumIn, Seg, Sheet, Toggle, toast } from './kit'
 import { IcsExport, IcsImport } from './Data'
 import { PlanItems } from './Exercise'
+import { PlacePick } from './Tendon'
 
 type Drag = { label: string; x: number; y: number; over: ISODate | null }
 const PHASE = { saison: 'Saison', vorbereitung: 'Vorbereitung', uebergang: 'Übergang', offseason: 'Saisonpause' }
@@ -71,7 +72,7 @@ function Week({ s, mon, today, map, onDay, onEvent, onPlan }: V & { mon: ISODate
       <button className="dn" onClick={() => onDay(d)} aria-label={fmtLong(d) + ' öffnen'}>{WD[weekday(d)]}<b className="num">{+d.slice(8)}</b></button>
       <div>{evs.map(o => <div key={o.key} className="ev"><span className={'dot ' + EVENT_COLOR[o.type]} /><button className="grow" style={{ minHeight: 38 }} onClick={() => onEvent(o)}><span className="b" style={{ display: 'block', lineHeight: 1.25 }}>{evTitle(o)}</span><span className="q xs">{[o.title && o.type === 'game' ? 'Spiel' : '', o.time && o.time + ' Uhr', o.place].filter(Boolean).join(', ')}</span></button><span {...handle(evTitle(o), t => { if (t !== d) { moveOccurrence(o, t); toast('Termin verschoben, Plan angepasst') } })}><Icon n="grip" /></span></div>)}
         {done.map(x => <button key={x.id} className="ev" onClick={() => onDay(d)}><span className="teal"><Icon n="check" size={20} /></span><span className="grow"><span className="b">{x.title}</span><br /><span className="q xs">{x.minutes} Min geschafft</span></span></button>)}
-        {p?.kind && <div className={'ev plan' + (isMain(p.kind) ? '' : ' tq')}><span className={'dot ' + (isMain(p.kind) ? 'or' : 'teal')} /><button className="grow" style={{ minHeight: 38 }} onClick={() => onPlan(p)}><span className="b" style={{ display: 'block', lineHeight: 1.25 }}>{KIND_LABEL[p.kind]}</span><span className="q xs">{sessionFor(s, p, today)?.minutes} Min{p.fixed ? ', von dir festgelegt' : ''}</span></button><span {...handle(KIND_LABEL[p.kind], t => { if (t !== d) { moveSession(p, t); toast('Einheit verschoben, Plan angepasst') } })}><Icon n="grip" /></span></div>}
+        {p?.kind && <div className={'ev plan' + (isMain(p.kind) ? '' : ' tq')}><span className={'dot ' + (isMain(p.kind) ? 'or' : 'teal')} /><button className="grow" style={{ minHeight: 38 }} onClick={() => onPlan(p)}><span className="b" style={{ display: 'block', lineHeight: 1.25 }}>{KIND_LABEL[p.kind]}</span><span className="q xs">{sessionFor(s, p, today)?.minutes} Min{isMain(p.kind) && p.cap.locationId === 'home' ? ', zu Hause' : ''}{p.fixed ? ', von dir festgelegt' : ''}</span></button><span {...handle(KIND_LABEL[p.kind], t => { if (t !== d) { moveSession(p, t); toast('Einheit verschoben, Plan angepasst') } })}><Icon n="grip" /></span></div>}
         {!evs.length && !done.length && !p?.kind && <button className="q s" style={{ minHeight: 44, width: '100%' }} onClick={() => onDay(d)}>{p?.cap.assumedGame ? 'Vermutlich Spiel, noch nicht eingetragen' : s.skipped.includes(d) && d >= today ? 'Gestrichen' : 'Frei'}</button>}</div></div>
   })}{drag && <div className="ghost" style={{ left: Math.min(innerWidth - 90, Math.max(90, drag.x)), top: drag.y }}>{drag.label}{drag.over ? `, ${fmtShort(drag.over)}` : ''}</div>}</div>
 }
@@ -104,7 +105,7 @@ export function PlanSheet({ d, s, today, days, onClose }: { d: PlanDay; s: State
   const [ch, setCh] = useState(false), p = sessionFor(s, d, today, s.checkins.find(c => c.date === d.date))
   if (!p) return null
   return <Sheet title={p.title} onClose={onClose} footer={<button className="btn" onClick={() => setCh(true)}>Verschieben oder ändern</button>}>
-    <p className="q">{fmtLong(d.date)}, etwa {p.minutes} Minuten{p.deload ? ', Entlastungswoche' : ''}</p><div className="mt12"><PlanItems plan={p} /></div>{d.note && <p className="note mt12">{d.note}</p>}
+    <p className="q">{fmtLong(d.date)}, etwa {p.minutes} Minuten{p.deload ? ', Entlastungswoche' : ''}</p><PlacePick s={s} d={d} /><div className="mt12"><PlanItems plan={p} /></div>{d.note && <p className="note mt12">{d.note}</p>}
     {ch && <ChangeSheet d={d} days={days.filter(x => x.date >= mondayOf(d.date))} onClose={() => { setCh(false); onClose() }} />}</Sheet>
 }
 export function EventSheet({ ev, occ, today, onClose }: { ev: CalEvent; occ?: Occurrence; today: ISODate; onClose: () => void }) {

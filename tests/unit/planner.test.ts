@@ -40,6 +40,9 @@ function randomState(r: () => number): { s: State; today: string } {
     s.sessions.push(log(addDays(today, -1 - Math.floor(r() * 40)), ex.id, [[ex.reps[0], w, Math.floor(r() * 5)], [ex.reps[1], w]], { kind: pick(['FULL_A', 'FULL_B', 'LOWER', 'UPPER', 'SHORT', 'PREV']), range: ex.reps }))
   }
   if (r() < 0.4) s.checkins.push({ date: today, form: pick([1, 2, 3]), soreLegs: pick([0, 1, 2]), soreUpper: pick([0, 1, 2]), pain: {}, minutes: pick([undefined, 20, 40]) })
+  if (r() < 0.3) s.settings.stepBarbell = pick([5, 10])
+  if (r() < 0.3) for (let i = 0; i < 14; i++) if (r() < 0.4) s.places[addDays(today, i)] = pick(['home', 'gym'])
+  if (r() < 0.3) { const start = addDays(today, -Math.floor(r() * 10)); s.tendon = { start, until: addDays(start, 13) }; for (let i = 0; i < 10; i++) if (r() < 0.7) s.tendonChecks.push({ date: addDays(start, i), pain: Math.floor(r() * 7), trend: pick(['besser', 'gleich', 'schlechter']) }) }
   return { s, today }
 }
 
@@ -73,7 +76,7 @@ describe('Harte Regeln in 10.000 zufälligen Kalendern', () => {
           if (!allowed(ex, L)) throw new Error(`${ctx} gesperrte Übung ${ex.id}`)
           if (!canEquip(ex, have)) throw new Error(`${ctx} fehlendes Gerät ${ex.id}`)
           if (ex.impact && games.has(addDays(d.date, 1)) ) throw new Error(ctx + ' Sprünge vor dem Spiel')
-          if (it.sets < 1 || it.sets > 5 || it.target < it.reps[0] || it.target > it.reps[1]) throw new Error(`${ctx} Dosierung ${ex.id} ${it.sets}x${it.target} ${it.reps}`)
+          if (it.sets < 1 || it.sets > 5 || (s.settings.stepBarbell < 5 || ex.load !== 'barbell' ? it.target < it.reps[0] || it.target > it.reps[1] : it.target < 3 || it.target > 20)) throw new Error(`${ctx} Dosierung ${ex.id} ${it.sets}x${it.target} ${it.reps}`)
           if (it.weight != null && !(it.weight > 0)) throw new Error(ctx + ' Gewicht')
         }
         for (const w of p.warmup) if (!allowed(exById(w), L)) throw new Error(`${ctx} gesperrtes Aufwärmen ${w}`)
