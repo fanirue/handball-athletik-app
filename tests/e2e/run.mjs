@@ -120,6 +120,30 @@ const T = {
       await p.reload(); await btn(p, 'Jetzt laden').waitFor(); await Promise.all([p.waitForEvent('load'), btn(p, 'Jetzt laden').click()]); await p.getByRole('navigation').waitFor(); await p.waitForTimeout(500); ok(!(await p.getByText('Eine neue Version ist da').count()), 'Hinweis bleibt'); ok((await read(p)).events.length === 2, 'Daten')
     } finally { await s.stop() }
   },
+  async 'Alle Fenster per Wischen bis zum Ende, auch bei falsch gemeldeter Höhe'(p) {
+    // Bildschirm 874 hoch. Fall 1: iOS meldet 812, die Fläche ist aber schon 874 hoch. Fall 2: auch die Fläche ist nur 812 hoch.
+    await p.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); Object.defineProperty(screen, 'height', { value: 874 }); Object.defineProperty(screen, 'width', { value: 402 }); if (!sessionStorage.fall2) Object.defineProperty(window, 'innerHeight', { get: () => 812 }) })
+    await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = ':root{--sb:34px!important;--st:62px!important}'; document.head.append(s) }))
+    await p.reload(); await onboard(p, { injuries: [['Achillessehne', 'Noch ungeklärt']] }); const cdp = await p.context().newCDPSession(p)
+    const swipe = async (y0, y1) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: y0 }] }); for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y: y0 + ((y1 - y0) * i) / 8 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(120) }
+    const reach = async n => {
+      await p.waitForTimeout(300); const m = () => sheet(p).evaluate(e => { const b = e.querySelector('.bd'), r = b.getBoundingClientRect(), c = [...b.children].filter(x => x.getBoundingClientRect().height).at(-1).getBoundingClientRect(); return { top: e.getBoundingClientRect().top, bottom: e.getBoundingClientRect().bottom, end: c.bottom, limit: r.bottom, y: b.scrollTop, more: b.scrollHeight - b.clientHeight } })
+      let a = await m(); ok(Math.round(a.bottom) === 874 && a.top >= 62, `${n}: Fenster ${a.top} bis ${a.bottom}`); const y = Math.min(a.limit - 30, 780)
+      for (let i = 0; i < 40 && a.y < a.more - 1; i++) { await swipe(y, Math.max(a.top + 90, y - 500)); const b = await m(); ok(b.y > a.y, n + ': lässt sich nicht wischen'); a = b }
+      ok(a.end <= a.limit + 1 && a.end <= 874 - 34, `${n}: Ende bei ${a.end}, sichtbar bis ${a.limit}`)
+    }
+    const shut = async () => { while (await p.getByRole('dialog').count()) await btn(p, 'Schließen').last().evaluate(e => e.click()) }
+    for (const fall of [1, 2]) {
+      if (fall === 2) { await p.evaluate(() => { sessionStorage.fall2 = 1 }); await p.setViewportSize({ width: 402, height: 812 }); await p.reload(); await p.getByRole('navigation').waitFor() }
+      const tap = l => l.first().evaluate(e => e.click())
+      await tab(p, 'Heute').catch(() => {}); for (const n of [/Wie fühlst du dich/, 'Warum?', 'Ändern', 'Eintragen', /Schwerpunkt Achillessehne/]) { await tap(n === 'Eintragen' ? p.getByText('Eintragen') : btn(p, n)); await reach(`${fall} Heute ${n}`); await shut() }
+      await tap(p.getByRole('navigation').getByRole('button', { name: 'Kalender' })); await tap(p.locator('.ev.plan button')); await reach(fall + ' Einheit'); await tap(btn(p, 'Verschieben oder ändern')); await reach(fall + ' Einheit ändern'); if (fall === 1) await p.screenshot({ path: 'shots/aendern.png' }); await shut()
+      for (const n of ['Termin eintragen', /Dienstag, 5. Januar öffnen/, /Spielplan importieren/, /Trainings mit Erinnerung/]) { await tap(btn(p, n)); await reach(`${fall} Kalender ${n}`); await shut() }
+      await tap(p.getByRole('navigation').getByRole('button', { name: 'Training' })); await tap(p.locator('.screen .li')); await reach(fall + ' Übung'); await shut()
+      await tap(p.getByRole('navigation').getByRole('button', { name: 'Profil' })); for (const n of [/^Körper und/, /^Trainingswoche/, /^Beschwerden/, /^Orte und/, /^Daten und/, /^Einstellungen/, /^Wissenschaftliche/]) { await tap(btn(p, n)); await reach(`${fall} Profil ${n}`); await shut() }
+      await tap(btn(p, /^Beschwerden/)); await tap(sheet(p).getByRole('button', { name: /^Achillessehne/ })); await reach(fall + ' Beschwerde'); await shut()
+    }
+  },
   async 'iPhone meldet zu kleine Höhe'(p) {
     // 402 × 874 Punkte, iOS meldet nur 812; der Rest zählt als sichtbar
     await p.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); Object.defineProperty(screen, 'height', { value: 874 }); Object.defineProperty(screen, 'width', { value: 402 }) })

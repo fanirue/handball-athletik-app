@@ -38,19 +38,23 @@ export async function shareFile(name: string, text: string, type: string): Promi
   return 'saved'
 }
 /**
- * iOS-Fehler: Mit durchsichtiger Statusleiste fehlt der Homescreen-App unten die Höhe der Statusleiste,
- * obwohl die Seite den ganzen Bildschirm füllt. Der fehlende Rest wird gemessen und ausgeglichen.
+ * iOS-Fehler: Mit durchsichtiger Statusleiste meldet die Homescreen-App manchmal eine Höhe ohne Statusleiste, obwohl die Seite
+ * den ganzen Bildschirm füllt. Fenster, die am unteren Rand hängen, liegen dann je nach Zustand zu hoch oder zu tief.
+ * Deshalb wird alles von oben mit der echten Bildschirmhöhe gemessen, egal welche Höhe iOS gerade meldet.
  */
 export function fixHeight() {
+  const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')
   const f = () => {
-    const d = innerWidth === screen.width ? screen.height - innerHeight : 0
-    const gap = (navigator as { standalone?: boolean }).standalone && d > 0 && d <= 80 ? d : 0
-    document.documentElement.style.setProperty('--gap', gap + 'px')
-    document.documentElement.classList.toggle('gap', gap > 0)
+    const full = (navigator as { standalone?: boolean }).standalone && innerWidth === screen.width && Math.abs(screen.height - innerHeight) <= 80
+    document.documentElement.style.setProperty('--h', full ? screen.height + 'px' : '100%')
+    document.documentElement.classList.toggle('gap', !!full)
   }
+  // Die Seite selbst darf nicht verrutschen, gescrollt wird nur innerhalb der Bereiche
+  const top = () => { if (!typing() && (scrollY || document.documentElement.scrollTop)) scrollTo(0, 0) }
   f(); setTimeout(f, 400)
   for (const e of ['resize', 'orientationchange', 'pageshow']) window.addEventListener(e, f)
   document.addEventListener('visibilitychange', f)
+  window.addEventListener('scroll', top); document.addEventListener('focusout', () => setTimeout(top, 100))
 }
 export const isStandalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 export const askPersist = async () => { try { return (await navigator.storage?.persisted?.()) || (await navigator.storage?.persist?.()) || false } catch { return false } }
