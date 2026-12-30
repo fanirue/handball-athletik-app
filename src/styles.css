@@ -7,6 +7,8 @@ button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulati
 button:disabled{opacity:.4}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 h1,h2,h3,p,ul,ol{margin:0;padding:0}
+h1,h2,h3,.b,.grow{overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
+.ev .grow,.li .grow{overflow-wrap:anywhere}
 ul,ol{list-style:none}
 a{color:var(--blue)}
 .app{height:100%;display:flex;flex-direction:column}
@@ -87,7 +89,7 @@ textarea.in{min-height:88px}
 .wd b{font-size:17px;color:var(--ink)}
 .wd.now{outline:2px solid var(--or)}
 .wd .ds{display:flex;gap:3px;min-height:9px}
-.day{display:grid;grid-template-columns:46px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.day{display:grid;grid-template-columns:46px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .day.now .dn{color:var(--or)}
 .day.drop{background:#24383D;border-radius:14px;box-shadow:0 0 0 2px var(--or)}
 .dn{text-align:center;font-size:13px;color:var(--quiet);min-height:44px}

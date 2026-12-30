@@ -93,6 +93,7 @@ const T = {
     await tab(p, 'Fortschritt'); await p.waitForTimeout(200); await p.screenshot({ path: 'shots/fortschritt-voll.png', fullPage: false }); await p.locator('.screen').evaluate(e => e.scrollTo(0, 620)); await p.screenshot({ path: 'shots/fortschritt-2.png' })
   },
   async 'Kleiner Bildschirm ohne Überlauf'(p) {
+    await p.addStyleTag({ content: 'body{font-size:19px;letter-spacing:.03em}' })
     await p.setViewportSize({ width: 320, height: 568 }); await onboard(p, { injuries: [['Daumen und Finger', 'Akut']] })
     for (const t of ['Kalender', 'Training', 'Fortschritt', 'Profil', 'Heute']) { await tab(p, t); const o = await noOverflow(p); ok(!o.length, t + ': ' + o) }
     await btn(p, 'Training starten').click(); await btn(p, 'Schon aufgewärmt').click(); ok(!(await noOverflow(p)).length, 'Training'); const b = await btn(p, 'Satz geschafft').boundingBox(); ok(b.y + b.height <= 568, 'Knopf außerhalb'); await p.screenshot({ path: 'shots/klein.png' })
