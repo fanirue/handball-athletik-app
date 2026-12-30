@@ -3,8 +3,10 @@ import { registerSW } from 'virtual:pwa-register'
 import './styles.css'
 import { App, Guard } from './App'
 import { getState, load } from './store/store'
+import { fixHeight } from './ui/device'
 import { toast } from './ui/kit'
 
+fixHeight()
 void load().then(() => createRoot(document.getElementById('root')!).render(<Guard><App /></Guard>))
 const update = registerSW({
   onNeedRefresh() {

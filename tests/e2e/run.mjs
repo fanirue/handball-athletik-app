@@ -92,6 +92,15 @@ const T = {
     ok(n >= 8, 'zu wenige Einheiten ' + n); for (const t of ['Fortschritt', 'Kalender', 'Training', 'Profil', 'Heute']) { await tab(p, t); const o = await noOverflow(p); ok(!o.length, t + ' läuft über: ' + o) }
     await tab(p, 'Fortschritt'); await p.waitForTimeout(200); await p.screenshot({ path: 'shots/fortschritt-voll.png', fullPage: false }); await p.locator('.screen').evaluate(e => e.scrollTo(0, 620)); await p.screenshot({ path: 'shots/fortschritt-2.png' })
   },
+  async 'iPhone meldet zu kleine Höhe'(p) {
+    // 402 × 874 Punkte, iOS meldet nur 812; der Rest zählt als sichtbar
+    await p.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); Object.defineProperty(screen, 'height', { value: 874 }); Object.defineProperty(screen, 'width', { value: 402 }) })
+    await p.setViewportSize({ width: 402, height: 812 }); await p.reload()
+    const end = async l => { const q = await l.boundingBox(); return Math.round(q.y + q.height) }
+    ok((await end(btn(p, 'Backup einspielen'))) === 860, 'Einrichtung ' + (await end(btn(p, 'Backup einspielen')))); await onboard(p)
+    ok((await end(p.getByRole('navigation'))) === 874, 'Navigation'); await btn(p, /Wie fühlst du dich/).evaluate(e => e.click()); await p.waitForTimeout(400); ok((await end(sheet(p))) === 874, 'Blatt ' + (await end(sheet(p)))); await btn(p, 'Schließen').click()
+    await btn(p, 'Training starten').click(); await btn(p, 'Schon aufgewärmt').evaluate(e => e.click()); ok((await end(btn(p, 'Satz geschafft'))) === 860, 'Training')
+  },
   async 'Kleiner Bildschirm ohne Überlauf'(p) {
     await p.addStyleTag({ content: 'body{font-size:19px;letter-spacing:.03em}' })
     await p.setViewportSize({ width: 320, height: 568 }); await onboard(p, { injuries: [['Daumen und Finger', 'Akut']] })

@@ -1,11 +1,14 @@
-:root{--bg:#0E1618;--card:#1A282B;--card2:#213236;--line:#2C3F43;--ink:#F2F5F3;--quiet:#A3B5B5;--or:#FF8A3D;--ord:#1B0E04;--teal:#4FC3B0;--blue:#7FB0FF;--gold:#F4D35E;--red:#FF7A70;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);color-scheme:dark}
+:root{--bg:#0E1618;--card:#1A282B;--card2:#213236;--line:#2C3F43;--ink:#F2F5F3;--quiet:#A3B5B5;--or:#FF8A3D;--ord:#1B0E04;--teal:#4FC3B0;--blue:#7FB0FF;--gold:#F4D35E;--red:#FF7A70;--gap:0px;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body,#root{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;overflow:hidden;position:fixed;inset:0;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+html,body{height:calc(100% + var(--gap));margin:0}
+#root{height:100%}
+body{background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;overflow:hidden;position:fixed;inset:0 0 auto;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 button,input,select,textarea{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;text-align:inherit;-webkit-user-select:none;user-select:none}
 button:disabled{opacity:.4}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+/* iOS meldet in der Homescreen-App eine zu kleine Höhe. Dann darf nichts am gemeldeten Rand abgeschnitten werden. */
+.gap,.gap body{overflow:visible}.gap body{position:absolute;width:100%}.gap #root{overflow:hidden}
 h1,h2,h3,p,ul,ol{margin:0;padding:0}
 h1,h2,h3,.b,.grow{overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
 .ev .grow,.li .grow{overflow-wrap:anywhere}
@@ -51,6 +54,7 @@ h3{font-size:17px;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{min-height:44px;min-width:44px;padding:8px 14px;border-radius:14px;background:var(--card2);font-weight:600;font-size:16px;text-align:center}
 .chip[aria-pressed=true]{background:var(--or);color:var(--ord)}
+.five{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.five .chip{padding:0 2px;min-width:0}
 .chip.tq[aria-pressed=true]{background:var(--teal);color:#062019}
 .seg{display:flex;background:var(--card2);border-radius:14px;padding:3px}
 .seg button{flex:1;text-align:center;min-height:42px;border-radius:12px;font-weight:650;font-size:15px;color:var(--quiet);padding:4px 8px}
@@ -63,7 +67,7 @@ h3{font-size:17px;font-weight:700}
 textarea.in{min-height:88px}
 .badge{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px;background:var(--card2);color:var(--quiet);white-space:nowrap}
 .badge.studie{background:#17394F;color:#B7DAFF}.badge.dhb{background:#153E39;color:#9BE8DA}.badge.annahme{background:#453512;color:#F9E3A0}.badge.vorgabe{background:#4A2320;color:#FFC2BB}
-.back{position:fixed;inset:0;background:#0009;z-index:40;display:flex;align-items:flex-end;justify-content:center;animation:f .18s}
+.back{position:fixed;inset:0 0 calc(0px - var(--gap));background:#0009;z-index:40;display:flex;align-items:flex-end;justify-content:center;animation:f .18s}
 .sheet{background:#152224;width:100%;max-width:640px;max-height:calc(100% - var(--st) - 24px);border-radius:28px 28px 0 0;display:flex;flex-direction:column;animation:u .24s cubic-bezier(.2,.8,.2,1)}
 .sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 12px 8px 20px}
 .sheet .bd{overflow-y:auto;padding:4px 20px 20px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
@@ -72,7 +76,7 @@ textarea.in{min-height:88px}
 .ic{width:44px;height:44px;display:grid;place-items:center;border-radius:14px;flex:none}
 .x{background:var(--card2)}
 @keyframes f{from{opacity:0}}@keyframes u{from{transform:translateY(40%)}}
-.toast{position:fixed;left:16px;right:16px;bottom:calc(var(--sb) + 74px);z-index:60;background:#F2F5F3;color:#0E1618;border-radius:16px;padding:12px 16px;font-weight:600;font-size:15px;max-width:588px;margin:0 auto;display:flex;gap:12px;align-items:center;animation:f .2s}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(var(--sb) + 74px - var(--gap));z-index:60;background:#F2F5F3;color:#0E1618;border-radius:16px;padding:12px 16px;font-weight:600;font-size:15px;max-width:588px;margin:0 auto;display:flex;gap:12px;align-items:center;animation:f .2s}
 .wo~div .toast{bottom:auto;top:calc(var(--st) + 8px)}
 .toast button{color:#A34700;font-weight:800;min-height:36px}
 .note{border-radius:16px;padding:12px 14px;background:var(--card2);font-size:15px}
@@ -106,7 +110,7 @@ textarea.in{min-height:88px}
 .month>button.out{opacity:.38}.month>button.now{outline:2px solid var(--or)}
 .month .ds{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}
 .month>span{text-align:center;font-size:12px;color:var(--quiet);font-weight:600;padding:4px 0}
-.wo{position:fixed;inset:0;background:var(--bg);z-index:30;display:flex;flex-direction:column;padding-top:var(--st)}
+.wo{position:fixed;inset:0 0 calc(0px - var(--gap));background:var(--bg);z-index:30;display:flex;flex-direction:column;padding-top:var(--st)}
 .wo .bar{display:flex;align-items:center;gap:6px;padding:6px 10px}
 .wo .mid{flex:1;overflow-y:auto;padding:4px 18px 16px;max-width:620px;width:100%;margin:0 auto;overscroll-behavior:contain}
 .wo .foot{padding:10px 18px calc(var(--sb) + 14px);max-width:620px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:10px}

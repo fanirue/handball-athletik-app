@@ -44,7 +44,7 @@ export function Me({ s, onboarding }: { s: State; onboarding?: boolean }) {
     <p className="lab mt16">Ziel</p><Seg label="Ziel" value={p.goalMode} onChange={goalMode => upP({ goalMode })} options={[['aufbau', 'Muskelaufbau'], ['halten', 'Gewicht halten']]} />
     <p className="lab mt16">Position</p><div className="chips mt8">{POS.map(x => <Chip key={x} on={p.positions.includes(x)} onClick={() => upP({ positions: p.positions.includes(x) ? p.positions.filter(q => q !== x) : [...p.positions, x] })}>{x}</Chip>)}</div>
     <p className="lab mt16">Wurfhand</p><Seg label="Wurfhand" value={p.throwHand} onChange={throwHand => upP({ throwHand })} options={[['rechts', 'Rechts'], ['links', 'Links']]} />
-    <p className="lab mt16">Übliche Spielzeit pro Spiel</p><div className="chips mt8">{[10, 20, 30, 45, 60].map(m => <Chip key={m} on={p.gameMinutes === m} onClick={() => upP({ gameMinutes: m })}>{m} Min</Chip>)}</div>
+    <p className="lab mt16">Übliche Spielzeit pro Spiel</p><div className="five mt8">{[10, 20, 30, 45, 60].map(m => <Chip key={m} on={p.gameMinutes === m} onClick={() => upP({ gameMinutes: m })}>{m} Min</Chip>)}</div>
     <p className="q s mt12">Größe und Position dienen deiner Übersicht. Die Übungen sind auf den Rückraum ausgerichtet. Gewicht und Spielzeit beeinflussen den Plan.</p></>
 }
 export function WeekForm({ s, season }: { s: State; season?: boolean }) {

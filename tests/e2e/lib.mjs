@@ -21,13 +21,14 @@ export async function phone(browser, url, o = {}) {
 }
 export const btn = (p, name, o = {}) => p.getByRole('button', { name, exact: typeof name === 'string', ...o })
 export async function onboard(p, { hb = ['Mi', 'Fr'], injuries = [] } = {}) {
-  await btn(p, 'Loslegen').click()
+  const go = n => btn(p, n).evaluate(e => e.click()) // auch außerhalb der von iOS gemeldeten Höhe
+  await go('Loslegen')
   await p.getByLabel('Größe in cm').fill('180'); await p.getByLabel('Gewicht in kg').fill('75,5'); await p.getByLabel('Ziel in kg').fill('80')
-  await btn(p, '60 Min').click(); await btn(p, 'Weiter').click()
+  await btn(p, '60 Min').click(); await go('Weiter')
   for (const d of hb) await btn(p, d).click()
-  await btn(p, 'Weiter').click(); await btn(p, '90 Min').click(); await btn(p, 'Weiter').click()
+  await go('Weiter'); await btn(p, '90 Min').click(); await go('Weiter')
   for (const [region, status] of injuries) { await btn(p, 'Beschwerde eintragen').click(); const s = p.getByRole('dialog').last(); await s.getByRole('button', { name: region, exact: true }).click(); await s.getByRole('radio', { name: new RegExp('^' + status) }).click(); await s.getByRole('button', { name: 'Speichern' }).click() }
-  await btn(p, 'Plan erstellen').click(); await p.getByRole('navigation').waitFor()
+  await go('Plan erstellen'); await p.getByRole('navigation').waitFor()
 }
 export const tab = (p, n) => p.getByRole('navigation').getByRole('button', { name: n }).click()
 export const noOverflow = p => p.evaluate(() => { const w = innerWidth; return [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > w + 1 && !e.closest('.chips') && !e.closest('svg') }).slice(0, 5).map(e => e.className + ':' + e.textContent.slice(0, 40)) })

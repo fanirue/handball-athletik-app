@@ -37,5 +37,20 @@ export async function shareFile(name: string, text: string, type: string): Promi
   a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000)
   return 'saved'
 }
+/**
+ * iOS-Fehler: Mit durchsichtiger Statusleiste fehlt der Homescreen-App unten die Höhe der Statusleiste,
+ * obwohl die Seite den ganzen Bildschirm füllt. Der fehlende Rest wird gemessen und ausgeglichen.
+ */
+export function fixHeight() {
+  const f = () => {
+    const d = innerWidth === screen.width ? screen.height - innerHeight : 0
+    const gap = (navigator as { standalone?: boolean }).standalone && d > 0 && d <= 80 ? d : 0
+    document.documentElement.style.setProperty('--gap', gap + 'px')
+    document.documentElement.classList.toggle('gap', gap > 0)
+  }
+  f(); setTimeout(f, 400)
+  for (const e of ['resize', 'orientationchange', 'pageshow']) window.addEventListener(e, f)
+  document.addEventListener('visibilitychange', f)
+}
 export const isStandalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 export const askPersist = async () => { try { return (await navigator.storage?.persisted?.()) || (await navigator.storage?.persist?.()) || false } catch { return false } }
