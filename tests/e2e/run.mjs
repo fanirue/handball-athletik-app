@@ -33,7 +33,7 @@ const T = {
   async 'Offline nach dem ersten Laden'(p, s) {
     await onboard(p); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(600); await p.reload(); await p.waitForTimeout(200)
     ok(await p.evaluate(() => !!navigator.serviceWorker.controller), 'kein Service Worker'); await s.stop(); await p.context().setOffline(true)
-    await p.reload(); await btn(p, 'Training starten').click(); await doWorkout(p); await btn(p, 'Speichern').click(); await p.reload(); await p.getByText('Geschafft').waitFor()
+    await p.reload(); await btn(p, 'Training starten').click(); await doWorkout(p); await btn(p, 'Speichern').click(); await p.getByRole('navigation').waitFor(); await p.waitForTimeout(250); await p.reload(); await p.getByRole('navigation').waitFor(); await p.getByText('Geschafft').waitFor()
     for (const t of ['Kalender', 'Training', 'Fortschritt', 'Profil']) await tab(p, t)
   },
   async 'Backup sichern, löschen, einspielen, mit Passwort'(p) {
