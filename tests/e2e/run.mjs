@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdtemp } from 'node:fs/promises'
+import { appendFile, cp, readFile, writeFile, mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { btn, launch, noOverflow, ok, onboard, phone, serve, tab } from './lib.mjs'
@@ -109,6 +109,16 @@ const T = {
     await btn(p, 'Nur den Sehnenteil machen').click(); await doWorkout(p); await btn(p, 'Speichern').click(); await p.getByText('Für heute erledigt').waitFor(); await btn(p, 'Training starten').waitFor()
     await p.clock.setSystemTime(new Date('2027-01-06T08:00:00+01:00')); await p.reload(); await btn(p, /Wie war die Sehne/).click(); await btn(p, 'Schmerz bei den ersten Schritten: 7 von 10').click(); await btn(p, 'Schlechter').click(); await btn(p, 'Übernehmen').click(); await p.getByText(/Heute nicht belasten/).waitFor(); ok(!(await btn(p, /Sehnenblock starten/).count()), 'Block trotz Schmerz')
     await p.clock.setSystemTime(new Date('2027-01-18T08:00:00+01:00')); await p.reload(); await p.getByText(/Sehnen-Schwerpunkt sind vorbei/).waitFor(); await btn(p, 'Verstanden').click(); ok(!(await noOverflow(p)).length, 'Überlauf')
+  },
+  async 'Neue Version bleibt sichtbar, lädt nie im Training'(p) {
+    const dir = join(tmp, 'dist'); await cp('dist', dir, { recursive: true }); const s = await serve(dir)
+    try {
+      await p.goto(s.url); await onboard(p); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(300); await p.reload(); await p.getByRole('navigation').waitFor(); await p.waitForTimeout(300)
+      await tab(p, 'Profil'); await btn(p, 'Nach neuer Version suchen').click(); await p.getByText('Du hast die neueste Version').waitFor(); await tab(p, 'Heute'); await btn(p, 'Training starten').click(); await btn(p, 'Training verkleinern').click()
+      await appendFile(join(dir, 'sw.js'), '\n// neu'); await p.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update() }); await p.getByText('Eine neue Version ist da').waitFor(); ok(!(await btn(p, 'Jetzt laden').count()), 'Laden im Training möglich')
+      await btn(p, 'Verwerfen').click(); await sheet(p).getByRole('button', { name: 'Verwerfen' }).click(); await btn(p, 'Jetzt laden').waitFor(); await p.clock.fastForward(120000); await tab(p, 'Profil'); await btn(p, 'Jetzt laden').waitFor(); await p.waitForTimeout(200); await p.screenshot({ path: 'shots/update.png' })
+      await p.reload(); await btn(p, 'Jetzt laden').waitFor(); await Promise.all([p.waitForEvent('load'), btn(p, 'Jetzt laden').click()]); await p.getByRole('navigation').waitFor(); await p.waitForTimeout(500); ok(!(await p.getByText('Eine neue Version ist da').count()), 'Hinweis bleibt'); ok((await read(p)).events.length === 2, 'Daten')
+    } finally { await s.stop() }
   },
   async 'iPhone meldet zu kleine Höhe'(p) {
     // 402 × 874 Punkte, iOS meldet nur 812; der Rest zählt als sichtbar

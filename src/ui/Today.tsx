@@ -14,6 +14,7 @@ import { Chip, Confirm, Field, Icon, NumIn, Pain, Reasons, ReasonLegend, Seg, Sh
 import { askPersist, unlockAudio } from './device'
 import { finish } from '../engine/workout'
 import { exportBackup } from './Data'
+import { UpdateCard } from './update'
 import { PlacePick, TendonCard } from './Tendon'
 
 export function Today({ go }: { go: (t: 'cal' | 'prof' | 'prog') => void }) {
@@ -41,6 +42,7 @@ export function Today({ go }: { go: (t: 'cal' | 'prof' | 'prog') => void }) {
   return <div className="screen">
     <p className="q b s">{fmtLong(today)}</p>
     {err && <div className="note warn mt12" role="alert">{err}</div>}
+    <UpdateCard />
     {s.active ? <section className="hero mt8"><h1>{s.active.log.title}</h1><p className="q mt8">{staleActive ? `Dieses Training vom ${fmtLong(s.active.log.date)} ist noch offen.` : 'Dein Training läuft noch. Alle Sätze sind gespeichert.'}</p>
       <button className="btn p mt16" onClick={() => { unlockAudio(s.settings.soundOverMute); window.dispatchEvent(new Event('open-workout')) }}><Icon n="play" />Training fortsetzen</button>
       {staleActive && <button className="btn mt8" onClick={() => { const a = getState().active!; set(x => ({ sessions: a.log.exercises.some(e => e.sets.some(t => t.done)) ? [...x.sessions, finish(a, Date.now(), {})] : x.sessions, active: null })); toast('Training abgeschlossen') }}>Mit den erledigten Sätzen abschließen</button>}

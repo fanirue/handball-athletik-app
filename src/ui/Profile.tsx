@@ -5,6 +5,7 @@ import { SOURCES } from '../engine/sources'
 import type { Equip, Injury, InjuryStatus, MedicalRule, Profile as P, Region, Settings, Side, State } from '../engine/types'
 import { fmtNum, todayISO, WD } from '../engine/dates'
 import { getState, set, uid } from '../store/store'
+import { UpdateCard, UpdateCheck } from './update'
 import { TendonSetup } from './Tendon'
 import { beep, isStandalone, unlockAudio } from './device'
 import { DataSheet } from './Data'
@@ -18,7 +19,7 @@ export function Profile() {
   const s = useAll(), [pg, setPg] = useState<Pg>('')
   const act = s.injuries.filter(i => i.status !== 'abgeheilt').length, L = ({ p, t, sub }: { p: Pg; t: string; sub: string }) => <button className="li" onClick={() => setPg(p)}><span className="grow"><span className="b">{t}</span><br /><span className="q s">{sub}</span></span><Icon n="right" size={18} /></button>
   const kg = s.weights.at(-1)?.kg
-  return <div className="screen"><h1>Profil</h1>
+  return <div className="screen"><h1>Profil</h1><UpdateCard />
     <div className="list mt16"><L p="me" t="Körper und Ziel" sub={[kg && fmt(kg) + ' kg', s.profile.goalKg && `Ziel ${fmt(s.profile.goalKg)} kg`, s.profile.goalMode === 'aufbau' ? 'Muskelaufbau' : 'Gewicht halten'].filter(Boolean).join(', ')} />
       <L p="week" t="Trainingswoche und Saison" sub={`Kraft möglich: ${s.profile.strengthDays.map(d => WD[d]).join(', ') || 'an keinem Tag'}`} />
       <L p="inj" t="Beschwerden und Verletzungen" sub={act ? `${act === 1 ? 'Eine Beschwerde wird' : `${act} Beschwerden werden`} im Training berücksichtigt` : s.injuries.length ? 'Alles abgeheilt' : 'Nichts eingetragen'} />
@@ -26,7 +27,7 @@ export function Profile() {
     <div className="list mt16"><L p="data" t="Daten und Backup" sub={s.settings.lastBackup ? `Zuletzt am ${new Date(s.settings.lastBackup).toLocaleDateString('de-DE')}` : 'Noch kein Backup'} />
       <L p="set" t="Einstellungen" sub="Töne, Gewichtsschritte, abgewählte Übungen" /><L p="src" t="Wissenschaftliche Quellen" sub={`${SOURCES.length} Quellen und was daraus folgt`} /></div>
     <p className="q s mt24">Alle Angaben bleiben auf diesem Gerät. Die App ersetzt keine ärztliche oder physiotherapeutische Beratung.</p>
-    <p className="q xs mt8">Version {__VERSION__}{isStandalone() ? '' : ', im Browser geöffnet'}</p>
+    <p className="q xs mt8">Version {__VERSION__}{isStandalone() ? '' : ', im Browser geöffnet'}</p><UpdateCheck />
     {pg === 'me' && <Sheet title="Körper und Ziel" onClose={() => setPg('')}><Me s={s} /></Sheet>}
     {pg === 'week' && <Sheet title="Trainingswoche und Saison" onClose={() => setPg('')}><WeekForm s={s} season /></Sheet>}
     {pg === 'inj' && <Sheet title="Beschwerden" onClose={() => setPg('')}><Injuries s={s} /></Sheet>}
